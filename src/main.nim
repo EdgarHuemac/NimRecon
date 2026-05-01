@@ -14,7 +14,7 @@ const BANNER = """
  | |\  | | | | | | |  _ <  __/ (_| (_) | | | |
  |_| \_|_|_| |_| |_|_| \_\___|\___\___/|_| |_|
 
- Nim Binary Analyzer v1.0 by EdgarHuemac """  [Defensive Use Only]
+ Nim Binary Analyzer 1.0 by EdgarHuemac  [Defensive Use Only]
  ─────────────────────────────────────────────
 """
 
