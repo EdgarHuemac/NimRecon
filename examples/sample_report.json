@@ -1,0 +1,137 @@
+{
+  "tool": "NimRecon",
+  "version": "0.1.0",
+  "analysis": {
+    "file": "examples/sample_implant.exe",
+    "size_bytes": 297984,
+    "format": "PE",
+    "duration": "0.51s"
+  },
+  "metadata": {
+    "nim_detected": true,
+    "nim_version": "2.0.x (heuristic)",
+    "architecture": "x64",
+    "compiler": "MinGW/GCC",
+    "gc_type": "orc",
+    "exception_model": "",
+    "link_type": "dynamic",
+    "stripped": false,
+    "timestamp": "2024-11-03 14:22:10",
+    "entry_point": "0x0000000000401A30",
+    "imported_libs": ["kernel32.dll", "ntdll.dll", "msvcrt.dll"],
+    "imported_funcs": [
+      "NtAllocateVirtualMemory", "NtWriteVirtualMemory",
+      "NtCreateThreadEx", "VirtualAllocEx", "WriteProcessMemory",
+      "CreateRemoteThread", "OpenProcess", "IsDebuggerPresent"
+    ]
+  },
+  "sections": [
+    {
+      "name": ".text",
+      "virtual_addr": "0x0000000000001000",
+      "raw_offset": "0x0000000000000400",
+      "raw_size": 180224,
+      "entropy": 5.821,
+      "flags": ["executable", "readable"],
+      "suspicious": false
+    },
+    {
+      "name": ".rdata",
+      "virtual_addr": "0x000000000002E000",
+      "raw_offset": "0x000000000002C400",
+      "raw_size": 61440,
+      "entropy": 7.412,
+      "flags": ["readable", "high-entropy"],
+      "suspicious": false
+    },
+    {
+      "name": ".data",
+      "virtual_addr": "0x000000000003E000",
+      "raw_offset": "0x000000000003C400",
+      "raw_size": 8192,
+      "entropy": 3.104,
+      "flags": ["readable", "writable"],
+      "suspicious": false
+    },
+    {
+      "name": ".text2",
+      "virtual_addr": "0x0000000000040000",
+      "raw_offset": "0x000000000003E400",
+      "raw_size": 4096,
+      "entropy": 7.891,
+      "flags": ["executable", "readable", "writable", "RWX"],
+      "suspicious": true
+    }
+  ],
+  "patterns": [
+    {
+      "kind": "process_injection",
+      "name": "Process Injection Pattern",
+      "description": "Binary contains API sequences and strings consistent with process injection techniques.",
+      "confidence": 0.87,
+      "severity": "critical",
+      "evidence": [
+        "VirtualAllocEx: Remote memory allocation (classic injection) (offset 0x1A3C0)",
+        "WriteProcessMemory: Remote memory write (classic injection) (offset 0x1A3F8)",
+        "CreateRemoteThread: Remote thread creation (classic injection) (offset 0x1A430)",
+        "OpenProcess: Process handle acquisition (offset 0x1A408)",
+        "Suspicious section: .text2 (executable, readable, writable, RWX)",
+        "High-entropy section: .text2 (entropy=7.891)"
+      ]
+    },
+    {
+      "kind": "direct_syscall",
+      "name": "Direct Syscall Invocation",
+      "description": "Binary contains indicators of direct syscall invocation, bypassing Win32 API hooking via ntdll dispatch.",
+      "confidence": 0.76,
+      "severity": "high",
+      "evidence": [
+        "NtAllocateVirtualMemory: Native NT memory allocation API (offset 0x1B020)",
+        "NtWriteVirtualMemory: Native NT memory write API (offset 0x1B058)",
+        "NtCreateThreadEx: Native NT thread creation API (offset 0x1B090)"
+      ]
+    },
+    {
+      "kind": "anti_debug",
+      "name": "Anti-Debug / Sandbox Evasion",
+      "description": "Binary contains indicators of sandbox or debugger detection.",
+      "confidence": 0.55,
+      "severity": "medium",
+      "evidence": [
+        "IsDebuggerPresent: Debugger presence check (offset 0x1C100)"
+      ]
+    }
+  ],
+  "iocs": [
+    { "type": "import", "value": "NtAllocateVirtualMemory", "source": "artifact-extractor", "tags": ["api-call", "high-confidence"] },
+    { "type": "import", "value": "NtWriteVirtualMemory",   "source": "artifact-extractor", "tags": ["api-call", "high-confidence"] },
+    { "type": "import", "value": "NtCreateThreadEx",        "source": "artifact-extractor", "tags": ["api-call", "high-confidence"] },
+    { "type": "import", "value": "VirtualAllocEx",          "source": "artifact-extractor", "tags": ["api-call"] },
+    { "type": "import", "value": "WriteProcessMemory",      "source": "artifact-extractor", "tags": ["api-call"] },
+    { "type": "import", "value": "CreateRemoteThread",      "source": "artifact-extractor", "tags": ["api-call"] },
+    { "type": "behavior-pattern", "value": "VirtualAllocEx: Remote memory allocation", "source": "Process Injection Pattern", "tags": ["critical", "process_injection"] },
+    { "type": "behavior-pattern", "value": "NtCreateThreadEx: Native NT thread creation API", "source": "Direct Syscall Invocation", "tags": ["high", "direct_syscall"] }
+  ],
+  "yara_rules": [
+    {
+      "name": "NimRecon_sample_implant_exe_nim_runtime",
+      "meta": {
+        "description": "Nim runtime symbols detected — possible Nim-compiled binary",
+        "author": "NimRecon v0.1.0",
+        "date": "2024-11-05",
+        "confidence": "medium",
+        "tlp": "WHITE"
+      },
+      "condition": "uint16(0) == 0x5A4D and 3 of ($nim_rt_1, $nim_rt_2, $nim_rt_3, $nim_rt_4)",
+      "rendered": "rule NimRecon_sample_implant_exe_nim_runtime {\n  meta:\n    description = \"Nim runtime symbols detected\"\n    author = \"NimRecon v0.1.0\"\n    tlp = \"WHITE\"\n  strings:\n    $nim_rt_1 = \"NimMain\" nocase\n    $nim_rt_2 = \"nimGC_\" nocase\n    $nim_rt_3 = \"raiseException\" nocase\n    $nim_rt_4 = \"chckRange\" nocase\n  condition:\n    uint16(0) == 0x5A4D and 3 of ($nim_rt_1, $nim_rt_2, $nim_rt_3, $nim_rt_4)\n}\n"
+    }
+  ],
+  "summary": {
+    "total_artifacts": 412,
+    "total_patterns": 3,
+    "total_iocs": 8,
+    "total_yara": 3,
+    "high_confidence_patterns": 2,
+    "suspicious_sections": 1
+  }
+}
